@@ -246,6 +246,17 @@ class BookingApiTest extends CompanyApiTest {
     }
 
     @Test
+    @DisplayName("BKG-11: a booking is found by a part of the name, whatever its case")
+    void nameSearch() {
+        String trip = createTrip();
+        post(ticketing, "/v1/bookings", with(booking(trip, 1, 3, "1A"), "contact_name", "Ompu Raja 100%")).expect(201);
+        assertEquals(1, get(ticketing, "/v1/bookings?q=RAJA").expect(200).get("total").asInt());
+        assertEquals(1, get(ticketing, "/v1/bookings?q=100%25&trip_id=" + trip).expect(200).get("total").asInt());
+        assertEquals(0, get(ticketing, "/v1/bookings?q=r_ja").expect(200).get("total").asInt());
+        get(ticketing, "/v1/bookings?q=ra").expect(400, "at least 3 characters");
+    }
+
+    @Test
     @DisplayName("RPT-01, RPT-02, RPT-03: sales, occupancy and bus costs follow the events")
     void reports() {
         String route = post(owner, "/v1/routes", route(createCity(), createCity(), createCity())).expect(201).id();

@@ -42,8 +42,23 @@ public final class SqlConditions {
         if (keyword == null || keyword.isBlank()) {
             return this;
         }
-        String escaped = keyword.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-        return add(column + " LIKE ?", "%" + escaped + "%");
+        return add(column + " LIKE ?", toPattern(keyword));
+    }
+
+    /**
+     * Text search in a column of a table that keeps growing. It needs a trigram index on the same expression, and at
+     * least 3 characters to make use of it; see bookings_contact_name_idx.
+     */
+    public SqlConditions addIndexedKeyword(String column, String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return this;
+        }
+        return add(column + " COLLATE \"und-x-icu\" ILIKE ?", toPattern(keyword));
+    }
+
+    /** Matches the keyword anywhere; its own % and _ are ordinary characters. */
+    private static String toPattern(String keyword) {
+        return "%" + keyword.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 
     public String where() {

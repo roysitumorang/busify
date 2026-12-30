@@ -24,7 +24,7 @@ service ──▶ outbox_events ──▶ EventRelay ──▶ Kafka ──▶ E
 - **EVT-03** So an event may arrive twice. The handler's transaction first writes the event's id to `processed_events`; if it is already there, nothing happens.
 - **EVT-04** An event whose handler fails goes back to the outbox and waits 10 s, 40 s, 90 s and 160 s between attempts. After the 5th it goes to the topic `dead` with `last_error`, for a person.
 
-Events of different records can arrive in any order. Handlers must not count on one coming before another.
+A server handles 4 events at once, so events can be handled in any order. Handlers must not count on one coming before another, and add to a row (`x = x + 1`) instead of writing what they read before.
 
 ## Adding one
 

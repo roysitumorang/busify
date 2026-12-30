@@ -32,6 +32,11 @@ import java.util.function.Function;
  */
 public final class Database implements SqlSession, AutoCloseable {
     private static final long QUERY_TIMEOUT_SECONDS = 30;
+    /**
+     * The driver only keeps statements shorter than this prepared. Its own limit is 2048, and PostgreSQL then plans a
+     * longer one, such as the trip search, again for every request: more work than running it.
+     */
+    private static final int LONGEST_PREPARED_STATEMENT = 16_384;
 
     private final Vertx vertx;
     private final PgConnectOptions connectOptions;
@@ -41,6 +46,7 @@ public final class Database implements SqlSession, AutoCloseable {
         this.vertx = Vertx.vertx(new VertxOptions().setEventLoopPoolSize(2));
         this.connectOptions = PgConnectOptions.fromUri(url)
                 .setCachePreparedStatements(true)
+                .setPreparedStatementCacheSqlLimit(LONGEST_PREPARED_STATEMENT)
                 .addProperty("application_name", "busify");
         this.pool = PgBuilder.pool()
                 .with(new PoolOptions()

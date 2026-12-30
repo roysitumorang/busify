@@ -26,6 +26,7 @@ The counter sells seats. A booking first holds them, then the customer pays; if 
 - **BKG-08** A passenger boards with a paid ticket, once, while the trip is `boarding` or `departed`. A driver boards passengers of their own trips.
 - **BKG-09** A code is 6 letters and digits, without those that sound or look alike (0 O, 1 I L, U V).
 - **BKG-10** The search goes from city to city: every pair of stops in the two cities with a fare, that can still be booked, with the seats that are free for the whole journey.
+- **BKG-11** Bookings are found by a part of the contact name, whatever its case, of at least 3 characters: fewer can't use the index, and would read every booking ever made.
 
 ## Routes
 

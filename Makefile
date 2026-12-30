@@ -12,8 +12,11 @@ test:
 test-api:
 	mvn -q -B test -Dtest.groups=api
 
+# a small heap is enough, and keeps the server at about 230 MB under load (docs/LOAD_TEST.md)
+JAVA_OPTIONS ?= -XX:+UseSerialGC -Xmx128m
+
 run: build
-	java -jar target/busify.jar run
+	java $(JAVA_OPTIONS) -jar target/busify.jar run
 
 # prints RSA_PRIVATE_KEY and RSA_PUBLIC_KEY for .env
 keys:

@@ -29,6 +29,8 @@ class SqlTest {
         assertEquals("WHERE deleted_at IS NULL AND bus_id = $1 AND km BETWEEN $2 AND $3 AND name LIKE $4",
                 conditions.where());
         assertEquals(List.of(7, 1, 2, "%50\\%\\_a%"), Arrays.asList(conditions.parameters()));
+        assertEquals("WHERE name COLLATE \"und-x-icu\" ILIKE $1",
+                new SqlConditions().addIndexedKeyword("name", "a").addIndexedKeyword("name", " ").where());
         assertEquals("", new SqlConditions().where());
         assertThrows(IllegalArgumentException.class, () -> new SqlConditions().add("a = 1", 5));
     }
