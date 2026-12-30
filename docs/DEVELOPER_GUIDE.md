@@ -59,6 +59,8 @@ A constraint's message for people is in `ConstraintMessages`. Add yours there wh
 - Times are `bigint` nanoseconds, and `Instant` in Java. Days are `date` and `LocalDate`.
 - Compare with a list by `= ANY($1)`.
 - A `$n` next to a range needs its type: `valid_during @> $5::date`.
+- Every value is a parameter, also a limit, so that PostgreSQL plans a statement once and not for every request.
+- Trips, bookings and tickets grow every day. A new filter on them needs an index; try it on the data of [LOAD_TEST.md](LOAD_TEST.md).
 - Lists go through `PageQuery`, which finds the ids of the page before reading the rows.
 
 ## 4. Add a feature
