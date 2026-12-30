@@ -135,12 +135,12 @@ public final class SparePartService {
         if (part == null || part.stockQuantity() >= part.minimumQuantity()) {
             return;
         }
-        notificationService.notifyOnce(transaction, new Notification.Input(
+        notificationService.notifyOnce(transaction, Notification.Input.forRole(
                 Role.MECHANIC,
                 Notification.Kind.SPARE_PART_LOW,
-                part.name() + " is running low",
-                part.stockQuantity() + " " + part.unit() + " of " + part.name() + " (" + part.sku()
-                        + ") left, the minimum is " + part.minimumQuantity() + ".",
+                "Stok " + part.name() + " menipis",
+                "Sisa " + part.stockQuantity() + " " + part.unit() + " " + part.name() + " (" + part.sku()
+                        + "), batas minimum " + part.minimumQuantity() + ".",
                 part.id(),
                 event.id().toString()));
     }

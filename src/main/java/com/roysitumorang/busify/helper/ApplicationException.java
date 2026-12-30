@@ -37,6 +37,11 @@ public final class ApplicationException extends RuntimeException {
         return new ApplicationException(422, message);
     }
 
+    /** 502: an outside service, such as the payment gateway, failed or refused. */
+    public static ApplicationException serviceFailed(String message) {
+        return new ApplicationException(502, message);
+    }
+
     public int statusCode() {
         return statusCode;
     }

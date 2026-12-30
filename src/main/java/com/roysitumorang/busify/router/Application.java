@@ -7,11 +7,14 @@ import com.roysitumorang.busify.controllers.BusController;
 import com.roysitumorang.busify.controllers.BusTypeController;
 import com.roysitumorang.busify.controllers.Controller;
 import com.roysitumorang.busify.controllers.EmployeeController;
+import com.roysitumorang.busify.controllers.FeatureController;
 import com.roysitumorang.busify.controllers.HealthController;
 import com.roysitumorang.busify.controllers.LocationController;
 import com.roysitumorang.busify.controllers.MaintenanceController;
 import com.roysitumorang.busify.controllers.NotificationController;
+import com.roysitumorang.busify.controllers.PaymentRequestController;
 import com.roysitumorang.busify.controllers.PayrollController;
+import com.roysitumorang.busify.controllers.PushTargetController;
 import com.roysitumorang.busify.controllers.ReportController;
 import com.roysitumorang.busify.controllers.RouteController;
 import com.roysitumorang.busify.controllers.SettingController;
@@ -19,7 +22,10 @@ import com.roysitumorang.busify.controllers.SparePartController;
 import com.roysitumorang.busify.controllers.TripController;
 import com.roysitumorang.busify.controllers.UserController;
 import com.roysitumorang.busify.cron.Scheduler;
+import com.roysitumorang.busify.externals.FirebaseClient;
 import com.roysitumorang.busify.externals.KafkaTopics;
+import com.roysitumorang.busify.externals.KaseraClient;
+import com.roysitumorang.busify.externals.KirimEmailClient;
 import com.roysitumorang.busify.helper.CompanyClock;
 import com.roysitumorang.busify.helper.Log;
 import com.roysitumorang.busify.models.EventName;
@@ -29,13 +35,16 @@ import com.roysitumorang.busify.repositories.BusRepository;
 import com.roysitumorang.busify.repositories.BusTypeRepository;
 import com.roysitumorang.busify.repositories.CalendarRepository;
 import com.roysitumorang.busify.repositories.Database;
+import com.roysitumorang.busify.repositories.EmailRepository;
 import com.roysitumorang.busify.repositories.EmployeeRepository;
 import com.roysitumorang.busify.repositories.EventRepository;
 import com.roysitumorang.busify.repositories.LocationRepository;
 import com.roysitumorang.busify.repositories.MaintenanceRepository;
 import com.roysitumorang.busify.repositories.Migrator;
 import com.roysitumorang.busify.repositories.NotificationRepository;
+import com.roysitumorang.busify.repositories.PaymentRequestRepository;
 import com.roysitumorang.busify.repositories.PayrollRepository;
+import com.roysitumorang.busify.repositories.PushTargetRepository;
 import com.roysitumorang.busify.repositories.ReportRepository;
 import com.roysitumorang.busify.repositories.RouteRepository;
 import com.roysitumorang.busify.repositories.SettingRepository;
@@ -46,6 +55,7 @@ import com.roysitumorang.busify.services.AttendanceService;
 import com.roysitumorang.busify.services.BookingService;
 import com.roysitumorang.busify.services.BusService;
 import com.roysitumorang.busify.services.BusTypeService;
+import com.roysitumorang.busify.services.EmailService;
 import com.roysitumorang.busify.services.EmployeeService;
 import com.roysitumorang.busify.services.EventConsumer;
 import com.roysitumorang.busify.services.EventRelay;
@@ -53,7 +63,9 @@ import com.roysitumorang.busify.services.EventService;
 import com.roysitumorang.busify.services.LocationService;
 import com.roysitumorang.busify.services.MaintenanceService;
 import com.roysitumorang.busify.services.NotificationService;
+import com.roysitumorang.busify.services.PaymentRequestService;
 import com.roysitumorang.busify.services.PayrollService;
+import com.roysitumorang.busify.services.PushService;
 import com.roysitumorang.busify.services.ReportService;
 import com.roysitumorang.busify.services.RouteService;
 import com.roysitumorang.busify.services.SettingService;
@@ -109,13 +121,20 @@ public final class Application implements AutoCloseable {
         RouteRepository routeRepository = new RouteRepository();
         TripRepository tripRepository = new TripRepository();
         BookingRepository bookingRepository = new BookingRepository();
+        PaymentRequestRepository paymentRequestRepository = new PaymentRequestRepository();
+
+        // outside services
+        KaseraClient kaseraClient = new KaseraClient(config.kasera());
+        KirimEmailClient kirimEmailClient = new KirimEmailClient(config.kirimEmail());
+        FirebaseClient firebaseClient = new FirebaseClient(config.firebase());
 
         // services
         TokenService tokenService = new TokenService(config.jwtIssuer(), config.rsaPrivateKey(), config.rsaPublicKey());
         UserService userService = new UserService(database, userRepository, tokenService, clock, config);
         EventService eventService = new EventService(database, eventRepository, clock);
         SettingService settingService = new SettingService(database, settingRepository, clock);
-        NotificationService notificationService = new NotificationService(database, notificationRepository, clock);
+        NotificationService notificationService = new NotificationService(
+                database, notificationRepository, userRepository, eventService, clock);
         LocationService locationService = new LocationService(database, new LocationRepository(), clock);
         BusTypeService busTypeService = new BusTypeService(database, busTypeRepository, clock);
         BusService busService = new BusService(
@@ -128,17 +147,27 @@ public final class Application implements AutoCloseable {
         EmployeeService employeeService = new EmployeeService(
                 database, employeeRepository, calendarRepository, settingRepository, notificationService, clock);
         AttendanceService attendanceService = new AttendanceService(
-                database, new AttendanceRepository(), calendarRepository, settingRepository, employeeService, clock);
+                database, new AttendanceRepository(), calendarRepository, settingRepository, employeeService,
+                notificationService, clock);
         PayrollService payrollService =
                 new PayrollService(database, new PayrollRepository(), employeeRepository, clock);
         RouteService routeService =
                 new RouteService(database, routeRepository, locationService, busTypeService, clock);
+        EmailService emailService = new EmailService(
+                database, new EmailRepository(), bookingRepository, tripRepository, routeRepository, settingRepository,
+                kirimEmailClient, eventService, clock);
+        PushService pushService = new PushService(
+                database, new PushTargetRepository(), notificationRepository, firebaseClient, clock);
         BookingService bookingService = new BookingService(
                 database, bookingRepository, tripRepository, routeRepository, busTypeRepository, settingRepository,
-                eventService, clock);
+                paymentRequestRepository, emailService, eventService, clock);
+        PaymentRequestService paymentRequestService = new PaymentRequestService(
+                database, paymentRequestRepository, bookingRepository, bookingService, tripRepository, kaseraClient,
+                emailService, notificationService, clock);
         TripService tripService = new TripService(
                 database, tripRepository, routeRepository, busRepository, employeeRepository, maintenanceRepository,
-                calendarRepository, settingRepository, bookingService, eventService, clock);
+                calendarRepository, settingRepository, bookingService, notificationService,
+                eventService, clock);
         ReportService reportService = new ReportService(
                 database, new ReportRepository(), bookingRepository, tripRepository, routeRepository,
                 maintenanceRepository, clock);
@@ -154,7 +183,9 @@ public final class Application implements AutoCloseable {
                     busService.addTripDistance(transaction, trip.busId(), trip.distanceKm());
                 })
                 .on(EventName.WORK_ORDER_COMPLETED, reportService::addBusCost)
-                .on(EventName.SPARE_PART_LOW, sparePartService::notifyLowStock);
+                .on(EventName.SPARE_PART_LOW, sparePartService::notifyLowStock)
+                .onOutside(EventName.EMAIL_REQUESTED, emailService::send)
+                .onOutside(EventName.NOTIFICATION_CREATED, pushService::push);
 
         // routes
         List<Controller> controllers = List.of(
@@ -172,7 +203,11 @@ public final class Application implements AutoCloseable {
                 new PayrollController(payrollService),
                 new RouteController(routeService),
                 new TripController(tripService, bookingService),
-                new BookingController(bookingService),
+                new BookingController(bookingService, emailService),
+                new PaymentRequestController(paymentRequestService),
+                new PushTargetController(pushService),
+                new FeatureController(new FeatureController.Features(
+                        kaseraClient.isOn(), kirimEmailClient.isOn(), firebaseClient.isOn())),
                 new ReportController(reportService));
         controllers.forEach(controller -> controller.mount(router));
 
@@ -180,7 +215,7 @@ public final class Application implements AutoCloseable {
         eventRelay = new EventRelay(database, eventRepository, clock, config.kafkaBrokers(), config.kafkaPrefix());
         eventConsumer = new EventConsumer(eventService, config.kafkaBrokers(), config.kafkaPrefix());
         scheduler = new Scheduler(database, clock);
-        apiServer = new ApiServer(config.port(), router, userService::authenticate);
+        apiServer = new ApiServer(config.port(), router, userService::authenticate, config.corsOrigins());
     }
 
     public Services services() {

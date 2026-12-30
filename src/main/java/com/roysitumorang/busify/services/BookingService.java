@@ -17,6 +17,7 @@ import com.roysitumorang.busify.models.Trip;
 import com.roysitumorang.busify.repositories.BookingRepository;
 import com.roysitumorang.busify.repositories.BusTypeRepository;
 import com.roysitumorang.busify.repositories.Database;
+import com.roysitumorang.busify.repositories.PaymentRequestRepository;
 import com.roysitumorang.busify.repositories.RouteRepository;
 import com.roysitumorang.busify.repositories.SettingRepository;
 import com.roysitumorang.busify.repositories.SqlSession;
@@ -34,6 +35,8 @@ public final class BookingService {
     private final RouteRepository routeRepository;
     private final BusTypeRepository busTypeRepository;
     private final SettingRepository settingRepository;
+    private final PaymentRequestRepository paymentRequestRepository;
+    private final EmailService emailService;
     private final EventService eventService;
     private final CompanyClock clock;
 
@@ -44,6 +47,8 @@ public final class BookingService {
             RouteRepository routeRepository,
             BusTypeRepository busTypeRepository,
             SettingRepository settingRepository,
+            PaymentRequestRepository paymentRequestRepository,
+            EmailService emailService,
             EventService eventService,
             CompanyClock clock) {
         this.database = database;
@@ -52,6 +57,8 @@ public final class BookingService {
         this.routeRepository = routeRepository;
         this.busTypeRepository = busTypeRepository;
         this.settingRepository = settingRepository;
+        this.paymentRequestRepository = paymentRequestRepository;
+        this.emailService = emailService;
         this.eventService = eventService;
         this.clock = clock;
     }
@@ -66,7 +73,9 @@ public final class BookingService {
         return new Booking.Detail(
                 booking,
                 bookingRepository.findTickets(database, id),
-                bookingRepository.findPayments(database, id));
+                bookingRepository.findPayments(database, id),
+                paymentRequestRepository.findOfBooking(database, id),
+                emailService.findOfBooking(id));
     }
 
     /** Every seat of the bus, and whether it is free for the whole journey. */
@@ -167,12 +176,37 @@ public final class BookingService {
             if (payment.amount() != booking.totalAmount()) {
                 throw ApplicationException.ruleBroken("the amount must be exactly " + booking.totalAmount());
             }
-            bookingRepository.insertPayment(transaction, id, Payment.Kind.PAYMENT, payment, receivedBy, now);
-            bookingRepository.markPaid(transaction, id, receivedBy, now);
-            eventService.publish(transaction, EventName.BOOKING_PAID, id);
+            savePayment(transaction, booking, payment, receivedBy);
             return null;
         });
         return findBooking(id);
+    }
+
+    /**
+     * PMT-03: books an online payment, in the gateway's transaction. The customer paid while the hold still ran, so a
+     * hold that ended in the meantime comes back, as long as nobody else has the seats and the bus hasn't left.
+     */
+    public void payOnline(SqlSession transaction, UUID id, String reference) {
+        Booking booking = lock(transaction, id);
+        if (booking.status() == Booking.Status.EXPIRED) {
+            Trip trip = findTrip(transaction, booking.tripId());
+            if (!trip.isOnSale(findRoute(transaction, trip).stop(booking.fromStop()), clock.now())) {
+                throw ApplicationException.ruleBroken("the booking has expired and the journey isn't on sale any more");
+            }
+        } else if (booking.status() != Booking.Status.HELD) {
+            throw ApplicationException.ruleBroken("the booking is already " + booking.status().value());
+        }
+        // seats that were sold again break tickets_seat_overlap here
+        savePayment(
+                transaction, booking, new Payment.Input(Payment.Method.KASERA, booking.totalAmount(), reference), null);
+    }
+
+    private void savePayment(SqlSession transaction, Booking booking, Payment.Input payment, UUID receivedBy) {
+        Instant now = clock.now();
+        bookingRepository.insertPayment(transaction, booking.id(), Payment.Kind.PAYMENT, payment, receivedBy, now);
+        bookingRepository.markPaid(transaction, booking.id(), receivedBy, now);
+        eventService.publish(transaction, EventName.BOOKING_PAID, booking.id());
+        emailService.queueTicket(transaction, booking.id());
     }
 
     /** BKG-07 */
@@ -200,13 +234,20 @@ public final class BookingService {
         return findBooking(id);
     }
 
-    /** TRP-09: when the company cancels, every paid booking gets everything back, the way it was paid. */
+    /**
+     * TRP-09: when the company cancels, every paid booking gets everything back, the way it was paid; an online payment
+     * by bank transfer.
+     */
     public void cancelBookingsOfTrip(SqlSession transaction, UUID tripId, String reason, UUID cancelledBy) {
         for (Booking booking : bookingRepository.lockOpenBookings(transaction, tripId)) {
             boolean isPaid = booking.status() == Booking.Status.PAID;
             Payment.Method method = isPaid
                     ? bookingRepository.findPayments(transaction, booking.id()).getFirst().method()
                     : Payment.Method.CASH;
+            // Kasera can't give back a QRIS or virtual account payment
+            if (method == Payment.Method.KASERA) {
+                method = Payment.Method.BANK_TRANSFER;
+            }
             cancel(transaction, booking, isPaid ? booking.totalAmount() : 0, method, reason, cancelledBy);
         }
     }
@@ -228,6 +269,7 @@ public final class BookingService {
         // a booking that was never paid isn't in the sales
         if (booking.status() == Booking.Status.PAID) {
             eventService.publish(transaction, EventName.BOOKING_CANCELLED, booking.id());
+            emailService.queueCancellation(transaction, booking.id());
         }
     }
 

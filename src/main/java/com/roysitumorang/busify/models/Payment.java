@@ -9,7 +9,12 @@ public record Payment(
 
     public enum Kind implements TextValue { PAYMENT, REFUND }
 
-    public enum Method implements TextValue { CASH, BANK_TRANSFER }
+    public enum Method implements TextValue {
+        CASH,
+        BANK_TRANSFER,
+        /** Online, through the payment gateway. The counter can't choose it: only the gateway confirms it. */
+        KASERA
+    }
 
     public record Input(Method method, long amount, String reference) {
     }

@@ -29,6 +29,13 @@ public final class UserRepository {
                 UserRepository::map, "SELECT " + COLUMNS + " FROM users WHERE id = $1 AND deleted_at IS NULL", id);
     }
 
+    public Optional<UUID> findIdByEmployee(SqlSession session, UUID employeeId) {
+        return session.findOne(
+                row -> row.uuid("id"),
+                "SELECT id FROM users WHERE employee_id = $1 AND deleted_at IS NULL",
+                employeeId);
+    }
+
     public Optional<User> findByUsername(SqlSession session, String username) {
         return session.findOne(
                 UserRepository::map,

@@ -2,12 +2,14 @@ package com.roysitumorang.busify.services;
 
 import com.roysitumorang.busify.helper.ApplicationException;
 import com.roysitumorang.busify.helper.CompanyClock;
+import com.roysitumorang.busify.helper.IndonesianText;
 import com.roysitumorang.busify.models.Bus;
 import com.roysitumorang.busify.models.BusDocument;
 import com.roysitumorang.busify.models.CurrentUser;
 import com.roysitumorang.busify.models.DrivingLicence;
 import com.roysitumorang.busify.models.Employee;
 import com.roysitumorang.busify.models.EventName;
+import com.roysitumorang.busify.models.Notification;
 import com.roysitumorang.busify.models.Page;
 import com.roysitumorang.busify.models.PageRequest;
 import com.roysitumorang.busify.models.Position;
@@ -44,6 +46,7 @@ public final class TripService {
     private final CalendarRepository calendarRepository;
     private final SettingRepository settingRepository;
     private final BookingService bookingService;
+    private final NotificationService notificationService;
     private final EventService eventService;
     private final CompanyClock clock;
 
@@ -57,6 +60,7 @@ public final class TripService {
             CalendarRepository calendarRepository,
             SettingRepository settingRepository,
             BookingService bookingService,
+            NotificationService notificationService,
             EventService eventService,
             CompanyClock clock) {
         this.database = database;
@@ -68,6 +72,7 @@ public final class TripService {
         this.calendarRepository = calendarRepository;
         this.settingRepository = settingRepository;
         this.bookingService = bookingService;
+        this.notificationService = notificationService;
         this.eventService = eventService;
         this.clock = clock;
     }
@@ -192,6 +197,23 @@ public final class TripService {
                     departureAt,
                     arrivalAt);
         }
+        // NTF-03
+        Trip trip = tripRepository.findTrip(transaction, tripId).orElseThrow();
+        for (Trip.CrewInput member : crew) {
+            notificationService.notifyEmployee(
+                    transaction,
+                    member.employeeId(),
+                    Notification.Kind.TRIP_ASSIGNED,
+                    "Tugas baru: " + trip.routeName(),
+                    describe(trip) + ".",
+                    tripId,
+                    "assigned");
+        }
+    }
+
+    private String describe(Trip trip) {
+        return trip.routeName() + ", bus " + trip.registrationNumber() + ", berangkat "
+                + IndonesianText.dateTime(trip.departureAt(), clock.timeZone());
     }
 
     /** TRP-04: the right job, employed until the arrival, and for a driver a licence for a public bus. */
@@ -258,11 +280,21 @@ public final class TripService {
     /** TRP-09: every paid booking gets all its money back. */
     public Trip.Detail cancel(UUID id, String reason, UUID cancelledBy) {
         database.inTransaction(transaction -> {
-            lockForChange(transaction, id, Trip.Status.CANCELLED);
+            Trip trip = lockForChange(transaction, id, Trip.Status.CANCELLED);
             tripRepository.cancel(transaction, id, reason, cancelledBy, clock.now());
             calendarRepository.releaseBus(transaction, id);
             calendarRepository.releaseEmployees(transaction, id);
-            bookingService.cancelBookingsOfTrip(transaction, id, "trip cancelled: " + reason, cancelledBy);
+            bookingService.cancelBookingsOfTrip(transaction, id, "perjalanan dibatalkan, " + reason, cancelledBy);
+            for (Trip.CrewMember member : tripRepository.findCrew(transaction, id)) {
+                notificationService.notifyEmployee(
+                        transaction,
+                        member.employeeId(),
+                        Notification.Kind.TRIP_CANCELLED,
+                        "Batal: " + trip.routeName(),
+                        describe(trip) + " dibatalkan: " + reason + ".",
+                        id,
+                        "cancelled");
+            }
             return null;
         });
         return findTrip(id);
