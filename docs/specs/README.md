@@ -23,7 +23,10 @@ One file per feature. Each has the same parts:
 | [10-bookings.md](10-bookings.md) | selling seats, refunds, boarding | BKG |
 | [11-events.md](11-events.md) | how modules tell each other things through Kafka | EVT |
 | [12-reports.md](12-reports.md) | sales, occupancy, bus costs | RPT |
-| [13-notifications.md](13-notifications.md) | warnings for the staff | NTF |
+| [13-notifications.md](13-notifications.md) | messages for the staff | NTF |
+| [14-online-payments.md](14-online-payments.md) | paying through Kasera Pay | PMT |
+| [15-emails.md](15-emails.md) | tickets and payment links by email | EML |
+| [16-push-notifications.md](16-push-notifications.md) | notifications on phones and computers | PSH |
 
 `SpecificationTest` keeps this true: it fails when a rule has no test, when the code names a rule that isn't written here, or when a route or its roles differ from the tables here.
 
@@ -60,6 +63,7 @@ One file per feature. Each has the same parts:
 | 403 | signed in, but not with a role that may do this |
 | 404 | there is no such record |
 | 422 | a rule below says no; `message` says which |
+| 502 | an outside service, such as the payment gateway, failed or refused; `message` says which |
 | 500 | our mistake; look for the `request_id` in the log |
 
 `GET /ping` and `GET /health` are for monitoring:

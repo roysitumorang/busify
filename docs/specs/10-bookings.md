@@ -21,7 +21,7 @@ The counter sells seats. A booking first holds them, then the customer pays; if 
 - **BKG-03** A seat is sold once for each part of the route. The constraint `tickets_seat_overlap` guards it, also when two counters click at the same moment: one gets the seat, the other a clear message, and a refused booking keeps none of its seats.
 - **BKG-04** The price is the journey's fare on the departure date. Without a fare there is no sale.
 - **BKG-05** A hold lasts `seat_hold_minutes`, but never past the departure. An expired one gives its seats back at the next booking on that trip, and at the latest within a minute.
-- **BKG-06** Payment is the exact total, by `cash` or `bank_transfer` (with its reference), before the hold ends, once.
+- **BKG-06** Payment is the exact total, by `cash` or `bank_transfer` (with its reference), before the hold ends, once. Online payments have their own rules ([14-online-payments.md](14-online-payments.md)).
 - **BKG-07** Cancelling a paid booking gives back, counted from the departure at the passenger's stop: everything until `free_cancellation_hours` before; the price less `cancellation_fee_percent` until `no_refund_hours` before; nothing after that. After the departure, or with a passenger on board, it can't be cancelled.
 - **BKG-08** A passenger boards with a paid ticket, once, while the trip is `boarding` or `departed`. A driver boards passengers of their own trips.
 - **BKG-09** A code is 6 letters and digits, without those that sound or look alike (0 O, 1 I L, U V).
@@ -34,7 +34,7 @@ The counter sells seats. A booking first holds them, then the customer pays; if 
 |---|---|---|
 | `GET /v1/bookings` | owner, ticketing | filters: `code`, `q` (contact name), `trip_id`, `status` |
 | `POST /v1/bookings` | owner, ticketing | see the example |
-| `GET /v1/bookings/{id}` | owner, ticketing | with tickets and payments |
+| `GET /v1/bookings/{id}` | owner, ticketing | with tickets, payments, payment requests and emails |
 | `POST /v1/bookings/{id}/pay` | owner, ticketing | `method`, `amount`, `reference` |
 | `POST /v1/bookings/{id}/cancel` | owner, ticketing | `reason`, `refund_method` |
 | `POST /v1/tickets/{id}/board` | owner, ticketing, driver | BKG-08 |
@@ -46,6 +46,7 @@ The search is `GET /v1/trips/search?from_city_id=…&to_city_id=…&date=2027-06
 ```json
 POST /v1/bookings
 {"trip_id": "…", "from_stop": 1, "to_stop": 3, "contact_name": "Siti", "contact_phone": "081234567890",
+ "contact_email": "siti@example.com",
  "passengers": [{"seat_number": "1A", "name": "Siti Aminah"}, {"seat_number": "1B", "name": "Budi"}]}
 
 POST /v1/bookings/{id}/pay

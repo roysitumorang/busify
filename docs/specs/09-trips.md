@@ -22,7 +22,7 @@ A trip is one departure of a bus with a crew on a route. This is where the modul
 - **TRP-06** Before departing we look again: the documents are still valid, the bus isn't in a work order that is still going on, and the bus and the crew have arrived from their other trips.
 - **TRP-07** On arrival the crew is free at once and the bus after its turnaround, also when that is earlier than planned. The event `trip.arrived` adds the distance to the odometer (AST-02) and the trip to the report (RPT-02).
 - **TRP-08** Before departing, a trip can get another bus of the same bus type and another crew. The old ones are free again.
-- **TRP-09** Cancelling a trip cancels its bookings: a paid one gets everything back, the way it was paid, whatever the time left.
+- **TRP-09** Cancelling a trip cancels its bookings: a paid one gets everything back, the way it was paid (an online payment by bank transfer), whatever the time left.
 
 A driver only sees and handles the trips they are on; others answer 404.
 

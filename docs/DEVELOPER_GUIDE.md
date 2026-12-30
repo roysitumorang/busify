@@ -15,7 +15,7 @@ The folders are those of [laukpauk](https://github.com/roysitumorang/laukpauk), 
 | `models` | records of data, and rules that need nothing else (`Booking.refund`) | anything with a database |
 | `router` | the HTTP server, the table of routes, and `Application`, which puts everything together | |
 | `migrations` | in `src/main/resources`: for each table a pair of SQL files, `.up.sql` and `.down.sql` | |
-| `cron`, `cli`, `config`, `externals`, `helper` | scheduled tasks, commands, settings, Kafka's topics, small tools | |
+| `cron`, `cli`, `config`, `externals`, `helper` | scheduled tasks, commands, settings, clients of outside services (Kafka, Kasera, kirim.email, Firebase), small tools | |
 
 There is no framework. Nothing is created by magic: open `Application` and you see every object being made, and who gets it.
 
@@ -55,6 +55,7 @@ A constraint's message for people is in `ConstraintMessages`. Add yours there wh
 
 - `$1, $2, …` for every value, never text put together from input.
 - Inside `database.inTransaction(transaction -> …)` use only `transaction`. Using `database` there takes a second connection while holding the first, and under load everyone waits for everyone.
+- Never call an outside service inside a transaction. Look at `PaymentRequestService.create`: write, ask, write the answer; or publish an event and handle it with `onOutside`.
 - Lock before you check: `lockBooking`, then look at the status.
 - Times are `bigint` nanoseconds, and `Instant` in Java. Days are `date` and `LocalDate`.
 - Compare with a list by `= ANY($1)`.

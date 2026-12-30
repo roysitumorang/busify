@@ -6,6 +6,8 @@ The backend of a bus company: a JSON API for
 - **bus assets and maintenance**: buses, documents, regular services, work orders, spare parts
 - **human resources**: employees, contracts, licences, attendance, leaves, payroll
 
+Customers can pay online ([Kasera Pay](docs/specs/14-online-payments.md)) and get their ticket by email ([kirim.email](docs/specs/15-emails.md)); staff get [push notifications](docs/specs/16-push-notifications.md) (Firebase). Each is off until its settings in `.env` are filled in. The web app for the staff is [busify-client](https://github.com/roysitumorang/busify-client).
+
 Written in plain Java 25 without a framework, on PostgreSQL 19 and Kafka 4.4.
 
 ## Start here
@@ -66,6 +68,7 @@ CREATE DATABASE busify OWNER busify;
 - Several servers can run side by side. They share events and scheduled tasks by themselves. Each takes up to `DB_MAX_CONNECTIONS` + 1 connections.
 - Start it with `java -XX:+UseSerialGC -Xmx128m -jar target/busify.jar run`: about 230 MB with 50 clients at once. Raise `-Xmx` when many more work at the same time ([docs/LOAD_TEST.md](docs/LOAD_TEST.md)).
 - `GET /health` answers 200 while the database does.
+- The web app calls the API from the browser: put its address in `CORS_ORIGINS`, unless both share one address.
 - Watch the topic `busify-dead`: an event there failed five times ([docs/specs/11-events.md](docs/specs/11-events.md)).
 
 ### Going back to an older version
@@ -79,4 +82,4 @@ A migration that only added something can usually stay. Once there is real data,
 
 ## Not in it yet
 
-A web interface, passengers booking by themselves, a payment gateway, and calculating PPh 21 and BPJS.
+Passengers booking by themselves, and calculating PPh 21 and BPJS.
