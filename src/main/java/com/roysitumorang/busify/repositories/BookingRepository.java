@@ -29,7 +29,7 @@ public final class BookingRepository {
                 .addIfPresent("bookings.trip_id = ?", filter.tripId())
                 .addIfPresent("bookings.status = ?", filter.status())
                 .addIfPresent("bookings.code = ?", filter.code())
-                .addKeyword("bookings.contact_name", filter.contactName());
+                .addIndexedKeyword("bookings.contact_name", filter.contactName());
         return PAGE.find(session, conditions, page, BookingRepository::map);
     }
 

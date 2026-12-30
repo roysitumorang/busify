@@ -1,5 +1,6 @@
 package com.roysitumorang.busify.controllers;
 
+import com.roysitumorang.busify.helper.ApplicationException;
 import com.roysitumorang.busify.models.Booking;
 import com.roysitumorang.busify.models.Payment;
 import com.roysitumorang.busify.models.Role;
@@ -14,6 +15,7 @@ import java.util.Locale;
 /** The counter: bookings, payments, cancellations; and boarding by the crew. */
 public final class BookingController implements Controller {
     private static final Access STAFF = Access.only(Role.TICKETING);
+    private static final int MINIMUM_NAME_LENGTH = 3;
 
     private final BookingService bookingService;
 
@@ -33,11 +35,16 @@ public final class BookingController implements Controller {
 
     private Response index(Request request) {
         String code = request.query("code");
+        String contactName = request.query("q");
+        // BKG-11
+        if (contactName != null && contactName.length() < MINIMUM_NAME_LENGTH) {
+            throw ApplicationException.invalidRequest("q: must be at least " + MINIMUM_NAME_LENGTH + " characters");
+        }
         Booking.Filter filter = new Booking.Filter(
                 request.queryUuid("trip_id"),
                 request.queryChoice("status", Booking.Status.class),
                 code == null ? null : code.toUpperCase(Locale.ROOT),
-                request.query("q"));
+                contactName);
         return Response.ok(bookingService.findBookings(filter, request.page()));
     }
 
