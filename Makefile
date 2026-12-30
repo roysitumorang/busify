@@ -1,8 +1,9 @@
 # Everything needs JDK 25 and Maven 3.9
-.PHONY: build test test-api run keys migration migration-status routes
+.PHONY: build test test-api run keys migration migration-down migration-status routes
 
+# clean, because a renamed or deleted migration would stay in target
 build:
-	mvn -q -B package
+	mvn -q -B clean package
 
 # the unit tests: no database, no Kafka, a few seconds
 test:
@@ -23,8 +24,15 @@ keys:
 	@java -jar target/busify.jar keys
 
 # make migration name=add_language_to_users
+# creates its two files: .up.sql makes the change, .down.sql undoes it
 migration:
 	@java -jar target/busify.jar migration new "$(name)"
+
+# make migration-down [count=3]
+# undoes the last migration, or the last 3; lists them and asks first
+count ?= 1
+migration-down:
+	@java -jar target/busify.jar migration down $(count)
 
 migration-status:
 	@java -jar target/busify.jar migration status

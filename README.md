@@ -55,7 +55,8 @@ CREATE DATABASE busify OWNER busify;
 | `make build` | `target/busify.jar`, with its libraries in `target/libs` |
 | `make test`, `make test-api` | see [docs/TESTING.md](docs/TESTING.md) |
 | `make run` | starts the server; Ctrl-C or SIGTERM lets running requests finish |
-| `make migration name=create_washes` | an empty migration file |
+| `make migration name=create_washes` | the two empty files of a migration, `.up.sql` and `.down.sql` |
+| `make migration-down`, `make migration-down count=3` | undoes the last migrations; lists them and asks first. **It deletes the data of the tables it drops** |
 | `make migration-status` | which migrations ran |
 | `make routes` | every route and who may call it |
 
@@ -66,6 +67,15 @@ CREATE DATABASE busify OWNER busify;
 - Start it with `java -XX:+UseSerialGC -Xmx128m -jar target/busify.jar run`: about 230 MB with 50 clients at once. Raise `-Xmx` when many more work at the same time ([docs/LOAD_TEST.md](docs/LOAD_TEST.md)).
 - `GET /health` answers 200 while the database does.
 - Watch the topic `busify-dead`: an event there failed five times ([docs/specs/11-events.md](docs/specs/11-events.md)).
+
+### Going back to an older version
+
+1. Back up the database.
+2. Stop every server: a server that starts applies its migrations again.
+3. With the **newer** jar, which has the files: `java -jar busify.jar migration down <how many>`. `migration status` shows what is applied. Scripts add `--yes`.
+4. Start the older jar.
+
+A migration that only added something can usually stay. Once there is real data, a new migration that corrects the old one is safer than `down`.
 
 ## Not in it yet
 

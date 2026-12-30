@@ -22,6 +22,8 @@ export TEST_KAFKA_BROKERS=localhost:9092
 make test-api
 ```
 
+The database user must be allowed to create databases (`ALTER ROLE busify CREATEDB;`, already so with Docker): the migration tests use `busify_test_migrations`, which they create and drop.
+
 **The test database is emptied at every start.** Its URL must contain `test`, or the tests refuse to run.
 
 One class or one test: `mvn test -Dtest.groups=api -Dtest=BookingApiTest#refunds`.
