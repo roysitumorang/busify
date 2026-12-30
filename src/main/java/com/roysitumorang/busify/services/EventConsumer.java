@@ -6,10 +6,16 @@ import com.roysitumorang.busify.helper.Log;
 import com.roysitumorang.busify.models.Event;
 import com.roysitumorang.busify.models.EventName;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.apache.kafka.clients.consumer.AcknowledgeType;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaShareConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 
@@ -18,6 +24,8 @@ import org.apache.kafka.common.serialization.StringDeserializer;
  * locked to one server until that server acknowledges it.
  */
 public final class EventConsumer implements AutoCloseable {
+    /** Events handled at once. Each takes a database connection, so keep it well below DB_MAX_CONNECTIONS. */
+    private static final int WORKERS = 4;
     private static final Duration POLL_TIMEOUT = Duration.ofSeconds(1);
     private static final Duration PAUSE_AFTER_ERROR = Duration.ofSeconds(1);
 
@@ -45,15 +53,14 @@ public final class EventConsumer implements AutoCloseable {
                 ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 50,
                 "share.acknowledgement.mode", "explicit");
         try (KafkaShareConsumer<String, String> consumer =
-                new KafkaShareConsumer<>(settings, new StringDeserializer(), new StringDeserializer())) {
+                new KafkaShareConsumer<>(settings, new StringDeserializer(), new StringDeserializer());
+                ExecutorService workers = Executors.newFixedThreadPool(WORKERS, Thread.ofVirtual().factory())) {
             consumer.subscribe(EventName.topics().stream()
                     .map(topic -> KafkaTopics.fullName(topicPrefix, topic))
                     .toList());
             while (isRunning) {
                 try {
-                    for (ConsumerRecord<String, String> message : consumer.poll(POLL_TIMEOUT)) {
-                        consumer.acknowledge(message, process(message));
-                    }
+                    processAll(consumer, workers, consumer.poll(POLL_TIMEOUT));
                     consumer.commitSync();
                 } catch (RuntimeException exception) {
                     Log.error("EventConsumer-run", "ErrPoll", exception);
@@ -62,6 +69,29 @@ public final class EventConsumer implements AutoCloseable {
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Handles a batch, {@link #WORKERS} events at a time, and acknowledges each once it is done. Only this thread
+     * touches the consumer, because Kafka's isn't safe to share.
+     */
+    private void processAll(
+            KafkaShareConsumer<String, String> consumer,
+            ExecutorService workers,
+            ConsumerRecords<String, String> messages) throws InterruptedException {
+        Map<ConsumerRecord<String, String>, Future<AcknowledgeType>> results = new LinkedHashMap<>();
+        for (ConsumerRecord<String, String> message : messages) {
+            results.put(message, workers.submit(() -> process(message)));
+        }
+        for (Map.Entry<ConsumerRecord<String, String>, Future<AcknowledgeType>> result : results.entrySet()) {
+            try {
+                consumer.acknowledge(result.getKey(), result.getValue().get());
+            } catch (ExecutionException exception) {
+                // process answers for every exception; this one is an Error, such as no memory left
+                Log.error("EventConsumer-processAll", "ErrGet", exception.getCause());
+                consumer.acknowledge(result.getKey(), AcknowledgeType.RELEASE);
+            }
         }
     }
 
