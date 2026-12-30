@@ -88,11 +88,18 @@ abstract class ApiTest {
         return send(token, "DELETE", path, null);
     }
 
-    private static Answer send(String token, String method, String path, Object body) {
+    protected static Answer postWithHeader(String path, String body, String name, String value) {
+        return send(null, "POST", path, body, name, value);
+    }
+
+    private static Answer send(String token, String method, String path, Object body, String... header) {
         HttpRequest.Builder request = HttpRequest.newBuilder(
                 URI.create("http://localhost:" + TestServer.APPLICATION.port() + path));
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
+        }
+        if (header.length > 0) {
+            request.header(header[0], header[1]);
         }
         request.method(method, body == null
                 ? HttpRequest.BodyPublishers.noBody()

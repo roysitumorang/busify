@@ -4,6 +4,7 @@ import com.roysitumorang.busify.helper.ApplicationException;
 import com.roysitumorang.busify.helper.Json;
 import com.roysitumorang.busify.helper.Log;
 import com.roysitumorang.busify.models.CurrentUser;
+import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -13,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -31,12 +33,18 @@ public final class ApiServer {
     private final HttpServer server;
     private final Router router;
     private final Function<String, CurrentUser> authenticator;
+    private final List<String> corsOrigins;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    /** @param authenticator turns the Authorization header (or null) into the user, or throws 401 */
-    public ApiServer(int port, Router router, Function<String, CurrentUser> authenticator) throws IOException {
+    /**
+     * @param authenticator turns the Authorization header (or null) into the user, or throws 401
+     * @param corsOrigins   the web apps that may call the API from a browser, such as https://app.example.com
+     */
+    public ApiServer(int port, Router router, Function<String, CurrentUser> authenticator, List<String> corsOrigins)
+            throws IOException {
         this.router = router;
         this.authenticator = authenticator;
+        this.corsOrigins = corsOrigins;
         this.server = HttpServer.create(new InetSocketAddress(port), 0);
         this.server.createContext("/", this::serve);
         this.server.setExecutor(executor);
@@ -63,6 +71,12 @@ public final class ApiServer {
         String method = exchange.getRequestMethod();
         String path = exchange.getRequestURI().getPath();
         try (exchange) {
+            boolean isAllowedOrigin = allowOrigin(exchange);
+            // the browser asks first whether the web app may send its request
+            if (method.equals("OPTIONS") && isAllowedOrigin) {
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
             Response response = answer(exchange, requestId, method, path);
             Duration latency = Duration.ofNanos(System.nanoTime() - startedAt);
             Log.info("ApiServer-serve", requestId + " " + method + " " + path + " "
@@ -72,6 +86,26 @@ public final class ApiServer {
             // the client went away before the answer
             Log.warning("ApiServer-serve", "ErrSend", requestId + " " + exception.getMessage());
         }
+    }
+
+    /** Tells the browser that the web app at this origin may read the answer. Other origins get no such header. */
+    private boolean allowOrigin(HttpExchange exchange) {
+        String origin = exchange.getRequestHeaders().getFirst("Origin");
+        if (origin == null) {
+            return false;
+        }
+        Headers headers = exchange.getResponseHeaders();
+        // a cache must not give one origin's answer to another
+        headers.set("Vary", "Origin");
+        if (!corsOrigins.contains(origin)) {
+            return false;
+        }
+        headers.set("Access-Control-Allow-Origin", origin);
+        headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE");
+        headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id");
+        headers.set("Access-Control-Expose-Headers", "X-Request-Id");
+        headers.set("Access-Control-Max-Age", "600");
+        return true;
     }
 
     private Response answer(HttpExchange exchange, String requestId, String method, String path) {
@@ -94,6 +128,7 @@ public final class ApiServer {
                     requestId,
                     match.pathParameters(),
                     parseQuery(exchange.getRequestURI().getRawQuery()),
+                    exchange.getRequestHeaders(),
                     body,
                     currentUser);
             return match.route().handler().handle(request);
@@ -161,6 +196,7 @@ public final class ApiServer {
             case 403 -> "Forbidden";
             case 404 -> "Not Found";
             case 422 -> "Unprocessable Entity";
+            case 502 -> "Bad Gateway";
             default -> "Internal Server Error";
         };
     }

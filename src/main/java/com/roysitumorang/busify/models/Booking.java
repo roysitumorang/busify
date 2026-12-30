@@ -14,6 +14,7 @@ public record Booking(
         int toStop,
         String contactName,
         String contactPhone,
+        String contactEmail,
         Status status,
         long totalAmount,
         long refundAmount,
@@ -36,6 +37,7 @@ public record Booking(
             int toStop,
             String contactName,
             String contactPhone,
+            String contactEmail,
             List<Passenger> passengers) {
     }
 
@@ -43,7 +45,12 @@ public record Booking(
     public record Filter(UUID tripId, Status status, String code, String contactName) {
     }
 
-    public record Detail(Booking booking, List<Ticket> tickets, List<Payment> payments) {
+    public record Detail(
+            Booking booking,
+            List<Ticket> tickets,
+            List<Payment> payments,
+            List<PaymentRequest> paymentRequests,
+            List<Email> emails) {
     }
 
     /** BKG-05: the hold ends after the setting's minutes, but never after the departure. */

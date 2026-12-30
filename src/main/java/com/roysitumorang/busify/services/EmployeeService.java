@@ -2,6 +2,7 @@ package com.roysitumorang.busify.services;
 
 import com.roysitumorang.busify.helper.ApplicationException;
 import com.roysitumorang.busify.helper.CompanyClock;
+import com.roysitumorang.busify.helper.IndonesianText;
 import com.roysitumorang.busify.models.DrivingLicence;
 import com.roysitumorang.busify.models.Employee;
 import com.roysitumorang.busify.models.EmploymentContract;
@@ -173,12 +174,13 @@ public final class EmployeeService {
     public void remindExpiringLicences() {
         LocalDate until = clock.today().plusDays(settingRepository.find(database).reminderDays());
         for (DrivingLicence licence : employeeRepository.findExpiringLicences(database, until, clock.today())) {
-            String name = "Driving licence " + licence.licenceClass().name().replace('_', ' ');
-            notificationService.notifyOnce(database, new Notification.Input(
+            String name = "SIM " + licence.licenceClass().name().replace('_', ' ');
+            notificationService.notifyOnce(Notification.Input.forRole(
                     Role.HR,
                     Notification.Kind.DRIVING_LICENCE_EXPIRING,
-                    name + " of " + licence.employeeName() + " expires",
-                    name + " of " + licence.employeeName() + " expires on " + licence.expiresOn() + ".",
+                    name + " " + licence.employeeName() + " akan habis",
+                    name + " milik " + licence.employeeName() + " berlaku sampai "
+                            + IndonesianText.date(licence.expiresOn()) + ".",
                     licence.id(),
                     licence.expiresOn().toString()));
         }

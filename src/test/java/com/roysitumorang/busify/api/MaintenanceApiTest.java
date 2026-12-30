@@ -148,7 +148,7 @@ class MaintenanceApiTest extends CompanyApiTest {
         post(mechanic, "/v1/spare_parts/" + part + "/movements", body(
                 "movement_type", "adjustment", "quantity", -2, "note", "damaged")).expect(201);
         eventually("the notification is there", () ->
-                get(mechanic, "/v1/notifications?limit=100").raw().contains(name + " is running low"));
+                get(mechanic, "/v1/notifications?limit=100").raw().contains("Stok " + name + " menipis"));
         assertTrue(get(mechanic, "/v1/spare_parts?low=true&q=" + name.replace(" ", "%20")).get("total").asInt() == 1);
     }
 

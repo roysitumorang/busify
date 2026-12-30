@@ -2,10 +2,12 @@ package com.roysitumorang.busify.services;
 
 import com.roysitumorang.busify.helper.ApplicationException;
 import com.roysitumorang.busify.helper.CompanyClock;
+import com.roysitumorang.busify.helper.IndonesianText;
 import com.roysitumorang.busify.models.Attendance;
 import com.roysitumorang.busify.models.CurrentUser;
 import com.roysitumorang.busify.models.Employee;
 import com.roysitumorang.busify.models.Leave;
+import com.roysitumorang.busify.models.Notification;
 import com.roysitumorang.busify.models.Page;
 import com.roysitumorang.busify.models.PageRequest;
 import com.roysitumorang.busify.models.Role;
@@ -29,6 +31,7 @@ public final class AttendanceService {
     private final CalendarRepository calendarRepository;
     private final SettingRepository settingRepository;
     private final EmployeeService employeeService;
+    private final NotificationService notificationService;
     private final CompanyClock clock;
 
     public AttendanceService(
@@ -37,12 +40,14 @@ public final class AttendanceService {
             CalendarRepository calendarRepository,
             SettingRepository settingRepository,
             EmployeeService employeeService,
+            NotificationService notificationService,
             CompanyClock clock) {
         this.database = database;
         this.attendanceRepository = attendanceRepository;
         this.calendarRepository = calendarRepository;
         this.settingRepository = settingRepository;
         this.employeeService = employeeService;
+        this.notificationService = notificationService;
         this.clock = clock;
     }
 
@@ -143,9 +148,21 @@ public final class AttendanceService {
     }
 
     public Leave requestLeave(UUID employeeId, Leave.Input input, UUID createdBy) {
-        employeeService.findEmployee(employeeId);
-        requireQuota(database, employeeId, input.leaveType(), input.startsOn(), input.dayCount());
-        return findLeave(attendanceRepository.insertLeave(database, employeeId, input, createdBy, clock.now()));
+        Employee employee = employeeService.findEmployee(employeeId);
+        UUID id = database.inTransaction(transaction -> {
+            requireQuota(transaction, employeeId, input.leaveType(), input.startsOn(), input.dayCount());
+            UUID leaveId = attendanceRepository.insertLeave(transaction, employeeId, input, createdBy, clock.now());
+            notificationService.notifyOnce(transaction, Notification.Input.forRole(
+                    Role.HR,
+                    Notification.Kind.LEAVE_REQUESTED,
+                    employee.fullName() + " mengajukan cuti",
+                    IndonesianText.date(input.startsOn()) + " sampai " + IndonesianText.date(input.endsOn()) + ": "
+                            + input.reason(),
+                    leaveId,
+                    "requested"));
+            return leaveId;
+        });
+        return findLeave(id);
     }
 
     /** LEV-02: an approved leave takes the employee's calendar, so no trip can be planned over it. */
@@ -163,6 +180,7 @@ public final class AttendanceService {
                     id,
                     clock.startOf(leave.startsOn()),
                     clock.startOf(leave.endsOn().plusDays(1)));
+            tellDecision(transaction, leave, "disetujui");
             return null;
         });
         return findLeave(id);
@@ -170,12 +188,26 @@ public final class AttendanceService {
 
     public Leave rejectLeave(UUID id, CurrentUser currentUser) {
         database.inTransaction(transaction -> {
-            requireNotOwnLeave(lockForChange(transaction, id, Leave.Status.REJECTED), currentUser);
+            Leave leave = lockForChange(transaction, id, Leave.Status.REJECTED);
+            requireNotOwnLeave(leave, currentUser);
             attendanceRepository.updateLeaveStatus(
                     transaction, id, Leave.Status.REJECTED, currentUser.id(), clock.now());
+            tellDecision(transaction, leave, "ditolak");
             return null;
         });
         return findLeave(id);
+    }
+
+    /** NTF-03 */
+    private void tellDecision(SqlSession transaction, Leave leave, String decision) {
+        notificationService.notifyEmployee(
+                transaction,
+                leave.employeeId(),
+                Notification.Kind.LEAVE_DECIDED,
+                "Cuti Anda " + decision,
+                IndonesianText.date(leave.startsOn()) + " sampai " + IndonesianText.date(leave.endsOn()) + ".",
+                leave.id(),
+                decision);
     }
 
     /** LEV-05: employees cancel their own pending leave; HR also cancels an approved one. */

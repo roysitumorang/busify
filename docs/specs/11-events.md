@@ -14,14 +14,18 @@ service ──▶ outbox_events ──▶ EventRelay ──▶ Kafka ──▶ E
 | `trip.arrived` | ticketing | TripService.arrive | ReportService.addTripResult, BusService.addTripDistance |
 | `work_order.completed` | assets | MaintenanceService.complete | ReportService.addBusCost |
 | `spare_part.low` | assets | SparePartService | SparePartService.notifyLowStock |
+| `email.requested` | messages | EmailService.queue… | EmailService.send, outside |
+| `notification.created` | messages | NotificationService.notifyOnce | PushService.push, outside |
 
 `KAFKA_PREFIX` comes in front of a topic: `busify-ticketing`. An event has the id of its record only; the handler reads the record.
+
+**Outside** means that the handler calls another company's service. It is added with `onOutside`, runs without a transaction, so that a slow service holds no database connection, and itself knows what it already did (an email is `queued` or `sent`).
 
 ## Rules
 
 - **EVT-01** An event is written to `outbox_events` in the transaction of its change. Both exist, or neither.
 - **EVT-02** The relay deletes an event from the outbox only after Kafka has it on all replicas. If anything fails it is sent again.
-- **EVT-03** So an event may arrive twice. The handler's transaction first writes the event's id to `processed_events`; if it is already there, nothing happens.
+- **EVT-03** So an event may arrive twice. A handler's transaction first writes the event's id to `processed_events`; if it is already there, nothing happens.
 - **EVT-04** An event whose handler fails goes back to the outbox and waits 10 s, 40 s, 90 s and 160 s between attempts. After the 5th it goes to the topic `dead` with `last_error`, for a person.
 
 A server handles 4 events at once, so events can be handled in any order. Handlers must not count on one coming before another, and add to a row (`x = x + 1`) instead of writing what they read before.

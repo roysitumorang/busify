@@ -4,6 +4,7 @@ import com.roysitumorang.busify.helper.ApplicationException;
 import com.roysitumorang.busify.models.CurrentUser;
 import com.roysitumorang.busify.models.PageRequest;
 import com.roysitumorang.busify.models.TextValue;
+import com.sun.net.httpserver.Headers;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Objects;
@@ -16,6 +17,7 @@ public final class Request {
     private final String id;
     private final Map<String, String> pathParameters;
     private final Map<String, String> queryParameters;
+    private final Headers headers;
     private final byte[] body;
     private final CurrentUser currentUser;
 
@@ -23,11 +25,13 @@ public final class Request {
             String id,
             Map<String, String> pathParameters,
             Map<String, String> queryParameters,
+            Headers headers,
             byte[] body,
             CurrentUser currentUser) {
         this.id = id;
         this.pathParameters = pathParameters;
         this.queryParameters = queryParameters;
+        this.headers = headers;
         this.body = body;
         this.currentUser = currentUser;
     }
@@ -52,6 +56,16 @@ public final class Request {
 
     public String pathText(String name) {
         return pathParameters.get(name);
+    }
+
+    /** The body's exact bytes, for a webhook whose signature is made over them. */
+    public byte[] rawBody() {
+        return body;
+    }
+
+    /** A header, or null. */
+    public String header(String name) {
+        return headers.getFirst(name);
     }
 
     public RequestBody body() {

@@ -37,6 +37,7 @@ public final class BookingSanitizer {
                 body.integer("to_stop", 1, 50),
                 body.text("contact_name", 100),
                 body.text("contact_phone", 30),
+                email(body, "contact_email", body.optionalText("contact_email", 254)),
                 passengers);
         body.finish();
         return input;
@@ -47,6 +48,7 @@ public final class BookingSanitizer {
                 body.choice("method", Payment.Method.class),
                 body.money("amount"),
                 body.optionalText("reference", 100));
+        requireCounterMethod(body, "method", input.method());
         body.require(
                 input.method() != Payment.Method.BANK_TRANSFER || input.reference() != null,
                 "reference",
@@ -58,7 +60,27 @@ public final class BookingSanitizer {
     public static Cancellation cancellation(RequestBody body) {
         Cancellation cancellation = new Cancellation(
                 body.text("reason", 500), body.choice("refund_method", Payment.Method.class));
+        requireCounterMethod(body, "refund_method", cancellation.refundMethod());
         body.finish();
         return cancellation;
+    }
+
+    public static String emailAddress(RequestBody body) {
+        String address = email(body, "email", body.text("email", 254));
+        body.finish();
+        return address;
+    }
+
+    /** Only the gateway itself says that an online payment came in (PMT-03). */
+    private static void requireCounterMethod(RequestBody body, String name, Payment.Method method) {
+        body.require(method != Payment.Method.KASERA, name, "must be cash or bank_transfer");
+    }
+
+    private static String email(RequestBody body, String name, String address) {
+        body.require(
+                address == null || address.matches("[^@\\s<>,;:\"]+@[^@\\s<>,;:\"]+\\.[A-Za-z]{2,}"),
+                name,
+                "must be an email address");
+        return address;
     }
 }

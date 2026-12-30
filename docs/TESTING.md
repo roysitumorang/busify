@@ -28,6 +28,8 @@ The database user must be allowed to create databases (`ALTER ROLE busify CREATE
 
 One class or one test: `mvn test -Dtest.groups=api -Dtest=BookingApiTest#refunds`.
 
+Kasera, kirim.email and Firebase are never really called: `FakeServices` stands in for them inside the test run, and keeps what we sent.
+
 ## Writing one
 
 - Name the rule in `@DisplayName`: `"BKG-07: the refund depends on the time left"`. `SpecificationTest` looks for it.

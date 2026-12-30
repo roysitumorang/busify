@@ -16,8 +16,8 @@ import java.util.UUID;
 public final class BookingRepository {
     private static final String COLUMNS = """
             bookings.id, bookings.code, bookings.trip_id, bookings.from_stop, bookings.to_stop
-            , bookings.contact_name, bookings.contact_phone, bookings.status, bookings.total_amount
-            , bookings.refund_amount, bookings.hold_expires_at, bookings.paid_at, bookings.cancelled_at
+            , bookings.contact_name, bookings.contact_phone, bookings.contact_email, bookings.status
+            , bookings.total_amount, bookings.refund_amount, bookings.hold_expires_at, bookings.paid_at, bookings.cancelled_at
             , bookings.cancellation_reason, bookings.created_at, bookings.updated_at""";
     private static final PageQuery PAGE = new PageQuery("bookings", COLUMNS, "", "bookings.id DESC");
     private static final String TICKET_COLUMNS = """
@@ -80,12 +80,12 @@ public final class BookingRepository {
                 row -> row.uuid("id"),
                 """
                 INSERT INTO bookings (
-                    code, trip_id, from_stop, to_stop, contact_name, contact_phone, status, total_amount, hold_expires_at
-                    , created_by, created_at, updated_by, updated_at
-                ) VALUES ($1, $2, $3, $4, $5, $6, 'held', $7, $8, $9, $10, $9, $10)
+                    code, trip_id, from_stop, to_stop, contact_name, contact_phone, contact_email, status, total_amount
+                    , hold_expires_at, created_by, created_at, updated_by, updated_at
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'held', $8, $9, $10, $11, $10, $11)
                 RETURNING id""",
                 code, input.tripId(), input.fromStop(), input.toStop(), input.contactName(), input.contactPhone(),
-                totalAmount, holdExpiresAt, createdBy, now);
+                input.contactEmail(), totalAmount, holdExpiresAt, createdBy, now);
     }
 
     /** A seat that is taken for a part of the same journey breaks tickets_seat_overlap. */
@@ -98,6 +98,12 @@ public final class BookingRepository {
                 ) VALUES ($1, $2, $3, int4range($4, $5), $6, $7, $8, 'held')""",
                 bookingId, input.tripId(), passenger.seatNumber(), input.fromStop(), input.toStop(), passenger.name(),
                 passenger.idNumber(), price);
+    }
+
+    public void updateContactEmail(SqlSession session, UUID id, String address, UUID updatedBy, Instant now) {
+        session.execute(
+                "UPDATE bookings SET contact_email = $1, updated_by = $2, updated_at = $3 WHERE id = $4",
+                address, updatedBy, now, id);
     }
 
     public void markPaid(SqlSession session, UUID id, UUID updatedBy, Instant now) {
@@ -195,6 +201,7 @@ public final class BookingRepository {
                 row.integer("to_stop"),
                 row.text("contact_name"),
                 row.text("contact_phone"),
+                row.text("contact_email"),
                 row.choice("status", Booking.Status.class),
                 row.number("total_amount"),
                 row.number("refund_amount"),

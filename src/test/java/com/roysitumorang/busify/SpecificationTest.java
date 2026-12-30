@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * written down, or when a route is missing from the specifications.
  */
 class SpecificationTest {
-    private static final Pattern RULE = Pattern.compile("\\b(?:USR|MST|AST|MNT|HR|PAY|ATT|LEV|RTE|TRP|BKG|EVT|RPT|NTF)-\\d{2}\\b");
+    private static final Pattern RULE = Pattern.compile("\\b(?:USR|MST|AST|MNT|HR|PAY|ATT|LEV|RTE|TRP|BKG|EVT|RPT|NTF|PMT|EML|PSH)-\\d{2}\\b");
     private static final Pattern RULE_RANGE = Pattern.compile("(\\w+)-(\\d{2}) to \\1-(\\d{2})");
     private static final Pattern WRITTEN_RULE = Pattern.compile("^- \\*\\*([A-Z]+-\\d{2})\\*\\*", Pattern.MULTILINE);
     private static final Pattern WRITTEN_ROUTE =

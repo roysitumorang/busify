@@ -24,6 +24,7 @@ final class TestServer {
     /** Wednesday 2 June 2027, 08:00 in Jakarta: every test class starts at this time. */
     static final Instant START = Instant.parse("2027-06-02T01:00:00Z");
     static final TestClock CLOCK = new TestClock(START);
+    static final FakeServices SERVICES = new FakeServices();
     static final Application APPLICATION = start();
     static final Database DATABASE = new Database(databaseUrl(), 3);
 
@@ -45,15 +46,27 @@ final class TestServer {
             database.run("DROP SCHEMA public CASCADE; CREATE SCHEMA public", null);
         }
         KeyPair keys = KeysCommand.generate();
-        Environment environment = new Environment(Map.of(
-                "PORT", "0",
-                "DB_URL", databaseUrl(),
-                "KAFKA_BROKERS", Objects.requireNonNullElse(System.getenv("TEST_KAFKA_BROKERS"), "localhost:9092"),
-                "KAFKA_PREFIX", "busify-test-" + System.currentTimeMillis(),
-                "RSA_PRIVATE_KEY", Base64.getEncoder().encodeToString(keys.getPrivate().getEncoded()),
-                "RSA_PUBLIC_KEY", Base64.getEncoder().encodeToString(keys.getPublic().getEncoded()),
-                "ACCESS_TOKEN_AGE_MINUTES", "43200",
-                "LOGIN_MAX_FAILED_ATTEMPTS", "3"));
+        Environment environment = new Environment(Map.ofEntries(
+                Map.entry("PORT", "0"),
+                Map.entry("DB_URL", databaseUrl()),
+                Map.entry("KAFKA_BROKERS", Objects.requireNonNullElse(System.getenv("TEST_KAFKA_BROKERS"), "localhost:9092")),
+                Map.entry("KAFKA_PREFIX", "busify-test-" + System.currentTimeMillis()),
+                Map.entry("RSA_PRIVATE_KEY", Base64.getEncoder().encodeToString(keys.getPrivate().getEncoded())),
+                Map.entry("RSA_PUBLIC_KEY", Base64.getEncoder().encodeToString(keys.getPublic().getEncoded())),
+                Map.entry("ACCESS_TOKEN_AGE_MINUTES", "43200"),
+                Map.entry("LOGIN_MAX_FAILED_ATTEMPTS", "3"),
+                Map.entry("CORS_ORIGINS", "http://other.test, http://app.test"),
+                Map.entry("KASERA_PAY_BASE_URL", SERVICES.url()),
+                Map.entry("KASERA_PAY_KEY", FakeServices.KASERA_KEY),
+                Map.entry("KASERA_PAY_WEBHOOK_SECRET", FakeServices.WEBHOOK_SECRET),
+                Map.entry("KIRIM_EMAIL_BASE_URL", SERVICES.url()),
+                Map.entry("KIRIM_EMAIL_USERNAME", "busify"),
+                Map.entry("KIRIM_EMAIL_TOKEN", "kirim-token"),
+                Map.entry("KIRIM_EMAIL_DOMAIN", "bus.test"),
+                Map.entry("KIRIM_EMAIL_FROM", "tiket@bus.test"),
+                Map.entry("FIREBASE_BASE_URL", SERVICES.url()),
+                Map.entry("FIREBASE_PROJECT_ID", "bus-test"),
+                Map.entry("GOOGLE_APPLICATION_CREDENTIALS", SERVICES.credentials())));
         try {
             Application application = new Application(ApplicationConfig.from(environment), CLOCK);
             application.start();

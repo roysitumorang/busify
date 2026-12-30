@@ -2,6 +2,7 @@ package com.roysitumorang.busify.services;
 
 import com.roysitumorang.busify.helper.ApplicationException;
 import com.roysitumorang.busify.helper.CompanyClock;
+import com.roysitumorang.busify.helper.IndonesianText;
 import com.roysitumorang.busify.models.Bus;
 import com.roysitumorang.busify.models.Employee;
 import com.roysitumorang.busify.models.EventName;
@@ -254,16 +255,16 @@ public final class MaintenanceService {
         for (ScheduleStatus status : findDueSchedules()) {
             ServiceSchedule schedule = status.schedule();
             String limits = Stream.of(
-                            schedule.nextServiceKm() == null ? null : "at " + schedule.nextServiceKm() + " km",
-                            schedule.nextServiceOn() == null ? null : "on " + schedule.nextServiceOn())
+                            schedule.nextServiceKm() == null ? null : "pada " + schedule.nextServiceKm() + " km",
+                            schedule.nextServiceOn() == null ? null : "tanggal " + IndonesianText.date(schedule.nextServiceOn()))
                     .filter(Objects::nonNull)
-                    .collect(Collectors.joining(" or "));
-            notificationService.notifyOnce(database, new Notification.Input(
+                    .collect(Collectors.joining(" atau "));
+            notificationService.notifyOnce(Notification.Input.forRole(
                     Role.MECHANIC,
                     Notification.Kind.SERVICE_DUE,
-                    schedule.name() + " of " + schedule.registrationNumber() + " is due",
-                    "Bus " + schedule.registrationNumber() + " needs " + schedule.name() + " " + limits
-                            + "; its odometer shows " + schedule.odometerKm() + " km.",
+                    "Servis " + schedule.name() + " bus " + schedule.registrationNumber(),
+                    "Bus " + schedule.registrationNumber() + " perlu servis " + schedule.name() + " " + limits
+                            + "; odometer sekarang " + schedule.odometerKm() + " km.",
                     schedule.id(),
                     limits));
         }

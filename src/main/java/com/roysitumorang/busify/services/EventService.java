@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Publishes events and handles them.
@@ -33,6 +34,7 @@ public final class EventService {
     private final EventRepository eventRepository;
     private final CompanyClock clock;
     private final Map<String, Handler> handlers = new HashMap<>();
+    private final Map<String, Consumer<Event>> outsideHandlers = new HashMap<>();
 
     public EventService(Database database, EventRepository eventRepository, CompanyClock clock) {
         this.database = database;
@@ -46,6 +48,15 @@ public final class EventService {
         return this;
     }
 
+    /**
+     * For an event that calls an outside service. Its handler runs without a transaction, so that a slow service
+     * holds no database connection, and must itself know what it already did.
+     */
+    public EventService onOutside(EventName name, Consumer<Event> handler) {
+        outsideHandlers.put(name.value(), handler);
+        return this;
+    }
+
     public void publish(SqlSession transaction, EventName name, UUID recordId) {
         Instant now = clock.now();
         Event event = new Event(UUID.randomUUID(), name.value(), recordId, 0, null, now);
@@ -54,6 +65,11 @@ public final class EventService {
 
     /** EVT-03: the effect of an event happens once, even when Kafka delivers it twice. */
     public void handle(Event event) {
+        Consumer<Event> outsideHandler = outsideHandlers.get(event.name());
+        if (outsideHandler != null) {
+            outsideHandler.accept(event);
+            return;
+        }
         Handler handler = handlers.get(event.name());
         if (handler == null) {
             throw new IllegalStateException("no handler for the event " + event.name());

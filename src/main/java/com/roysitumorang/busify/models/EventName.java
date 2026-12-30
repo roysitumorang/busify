@@ -12,7 +12,9 @@ public enum EventName implements TextValue {
     BOOKING_CANCELLED("booking.cancelled", "ticketing"),
     TRIP_ARRIVED("trip.arrived", "ticketing"),
     WORK_ORDER_COMPLETED("work_order.completed", "assets"),
-    SPARE_PART_LOW("spare_part.low", "assets");
+    SPARE_PART_LOW("spare_part.low", "assets"),
+    EMAIL_REQUESTED("email.requested", "messages"),
+    NOTIFICATION_CREATED("notification.created", "messages");
 
     /** Where an event goes after its last failed attempt, for a person to look at. */
     public static final String DEAD_TOPIC = "dead";

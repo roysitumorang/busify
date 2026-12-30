@@ -2,6 +2,7 @@ package com.roysitumorang.busify.services;
 
 import com.roysitumorang.busify.helper.ApplicationException;
 import com.roysitumorang.busify.helper.CompanyClock;
+import com.roysitumorang.busify.helper.IndonesianText;
 import com.roysitumorang.busify.models.Bus;
 import com.roysitumorang.busify.models.BusDocument;
 import com.roysitumorang.busify.models.Notification;
@@ -153,12 +154,12 @@ public final class BusService {
         LocalDate until = clock.today().plusDays(settingRepository.find(database).reminderDays());
         for (BusDocument document : busRepository.findExpiring(database, until)) {
             String name = document.documentType().name().replace('_', ' ');
-            notificationService.notifyOnce(database, new Notification.Input(
+            notificationService.notifyOnce(Notification.Input.forRole(
                     Role.MECHANIC,
                     Notification.Kind.BUS_DOCUMENT_EXPIRING,
-                    name + " of " + document.registrationNumber() + " expires",
-                    name + " " + document.documentNumber() + " of bus " + document.registrationNumber()
-                            + " expires on " + document.expiresOn() + ".",
+                    name + " bus " + document.registrationNumber() + " akan habis",
+                    name + " nomor " + document.documentNumber() + " milik bus " + document.registrationNumber()
+                            + " berlaku sampai " + IndonesianText.date(document.expiresOn()) + ".",
                     document.id(),
                     document.expiresOn().toString()));
         }

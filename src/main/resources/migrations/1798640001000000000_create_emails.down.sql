@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS emails;
+ALTER TABLE bookings DROP COLUMN IF EXISTS contact_email;

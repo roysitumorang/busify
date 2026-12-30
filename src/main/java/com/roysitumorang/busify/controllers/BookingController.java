@@ -10,6 +10,7 @@ import com.roysitumorang.busify.router.Response;
 import com.roysitumorang.busify.router.Router;
 import com.roysitumorang.busify.sanitizers.BookingSanitizer;
 import com.roysitumorang.busify.services.BookingService;
+import com.roysitumorang.busify.services.EmailService;
 import java.util.Locale;
 
 /** The counter: bookings, payments, cancellations; and boarding by the crew. */
@@ -18,9 +19,11 @@ public final class BookingController implements Controller {
     private static final int MINIMUM_NAME_LENGTH = 3;
 
     private final BookingService bookingService;
+    private final EmailService emailService;
 
-    public BookingController(BookingService bookingService) {
+    public BookingController(BookingService bookingService, EmailService emailService) {
         this.bookingService = bookingService;
+        this.emailService = emailService;
     }
 
     @Override
@@ -30,6 +33,7 @@ public final class BookingController implements Controller {
                 .get("/v1/bookings/{id}", STAFF, this::show)
                 .post("/v1/bookings/{id}/pay", STAFF, this::pay)
                 .post("/v1/bookings/{id}/cancel", STAFF, this::cancel)
+                .post("/v1/bookings/{id}/email", STAFF, this::resendTicket)
                 .post("/v1/tickets/{id}/board", Access.only(Role.TICKETING, Role.DRIVER), this::board);
     }
 
@@ -67,6 +71,12 @@ public final class BookingController implements Controller {
         BookingSanitizer.Cancellation input = BookingSanitizer.cancellation(request.body());
         return Response.ok("booking cancelled", bookingService.cancel(
                 request.pathId("booking"), input.reason(), input.refundMethod(), request.currentUser().id()));
+    }
+
+    private Response resendTicket(Request request) {
+        String address = BookingSanitizer.emailAddress(request.body());
+        emailService.resendTicket(request.pathId("booking"), address, request.currentUser().id());
+        return Response.ok("ticket sent", null);
     }
 
     private Response board(Request request) {
