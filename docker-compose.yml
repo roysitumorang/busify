@@ -1,0 +1,20 @@
+# PostgreSQL and Kafka for development. Not for production: simple passwords, one broker.
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: busify
+      POSTGRES_PASSWORD: busify
+      POSTGRES_DB: busify
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+
+  kafka:
+    image: apache/kafka:4.4.0
+    ports:
+      - "9092:9092"
+
+volumes:
+  postgres:
