@@ -53,7 +53,7 @@ class SqlTest {
         List<Migrator.Migration> migrations = Migrator.readFiles();
         assertEquals("create extensions and collations", migrations.getFirst().description());
         assertEquals(migrations.size(), migrations.stream().map(Migrator.Migration::version).distinct().count());
-        assertTrue(migrations.stream().noneMatch(migration -> migration.sql().isBlank()));
+        assertTrue(migrations.stream().noneMatch(migration -> migration.up().isBlank() || migration.down().isBlank()));
     }
 
     @Test

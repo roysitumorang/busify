@@ -9,7 +9,9 @@ import com.roysitumorang.busify.repositories.Database;
 import com.roysitumorang.busify.repositories.UserRepository;
 import com.roysitumorang.busify.services.TokenService;
 import com.roysitumorang.busify.services.UserService;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Objects;
@@ -43,7 +45,7 @@ final class AccountCommand {
             return new String(System.console().readPassword("Password: "));
         }
         return Objects.requireNonNullElse(
-                new java.io.BufferedReader(new java.io.InputStreamReader(System.in, StandardCharsets.UTF_8)).readLine(),
+                new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)).readLine(),
                 "");
     }
 }

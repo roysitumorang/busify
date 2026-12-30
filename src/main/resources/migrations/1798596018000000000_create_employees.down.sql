@@ -1,0 +1,2 @@
+ALTER TABLE IF EXISTS users DROP CONSTRAINT IF EXISTS users_employee_id_fkey;
+DROP TABLE IF EXISTS employees;

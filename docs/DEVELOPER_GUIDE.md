@@ -14,7 +14,7 @@ The folders are those of [laukpauk](https://github.com/roysitumorang/laukpauk), 
 | `repositories` | SQL, and turning rows into models | rules |
 | `models` | records of data, and rules that need nothing else (`Booking.refund`) | anything with a database |
 | `router` | the HTTP server, the table of routes, and `Application`, which puts everything together | |
-| `migrations` | in `src/main/resources`: one SQL file per table | |
+| `migrations` | in `src/main/resources`: for each table a pair of SQL files, `.up.sql` and `.down.sql` | |
 | `cron`, `cli`, `config`, `externals`, `helper` | scheduled tasks, commands, settings, Kafka's topics, small tools | |
 
 There is no framework. Nothing is created by magic: open `Application` and you see every object being made, and who gets it.
@@ -63,12 +63,25 @@ A constraint's message for people is in `ConstraintMessages`. Add yours there wh
 - Trips, bookings and tickets grow every day. A new filter on them needs an index; try it on the data of [LOAD_TEST.md](LOAD_TEST.md).
 - Lists go through `PageQuery`, which finds the ids of the page before reading the rows.
 
+### Migrations go up and down
+
+`.up.sql` makes a change, `.down.sql` undoes it. `make migration-down` runs the last `down`. For every `down`:
+
+- It brings back exactly the schema from before its `up`. `MigratorApiTest` compares the two for each migration.
+- It also works when the `up` stopped halfway: `DROP TABLE IF EXISTS`, `CREATE INDEX IF NOT EXISTS`. The test runs each one twice.
+- No `CASCADE`: if something still uses a table, that is a mistake to find, not to delete.
+- It leaves extensions, because an administrator may have installed them.
+
+On PostgreSQL a migration that fails is undone by its transaction, so no `down` runs by itself. That would even do harm: it could drop a table that was there before.
+
+**If the database ever becomes MariaDB:** it has no transactions for schema changes, so a migration that fails stays half done. The `Migrator` must then run the `down` of the failed migration, and write each migration to the table `migrations` as soon as it is done. The `down` files are ready for that. The larger work is elsewhere: MariaDB has no exclusion constraints on ranges, which keep a seat, a bus and a driver from being taken twice, and no `LISTEN`/`NOTIFY`, arrays or trigrams. Those rules would move to Java, with locks.
+
 ## 4. Add a feature
 
 Say, washing buses:
 
 1. Write `docs/specs/14-washing.md`: words, rules (`WSH-01`), routes. Add `WSH` to the pattern in `SpecificationTest`.
-2. `make migration name=create_washes`, and write the table in the file it makes.
+2. `make migration name=create_washes`, write the table in the `.up.sql` and its undoing in the `.down.sql`.
 3. `models/Wash.java`: a record, with `Input` and `Filter` inside.
 4. `repositories/WashRepository.java`, `services/WashService.java`, `sanitizers/WashSanitizer.java`, `controllers/WashController.java`. Copy those of bus types: they are the shortest.
 5. Put them together in `Application`.
