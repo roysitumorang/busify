@@ -91,6 +91,6 @@ class EmployeeApiTest extends CompanyApiTest {
         String name = get(owner, "/v1/employees/" + driver).get("full_name").asText();
         TestServer.APPLICATION.remind();
         assertTrue(get(signInAs(Role.HR, null), "/v1/notifications?limit=100").raw()
-                .contains("Driving licence B2 UMUM of " + name + " expires on 2027-06-12"));
+                .contains("SIM B2 UMUM milik " + name + " berlaku sampai 12 Juni 2027"));
     }
 }

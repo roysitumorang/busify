@@ -71,9 +71,9 @@ class BusApiTest extends CompanyApiTest {
         TestServer.APPLICATION.remind();
         TestServer.APPLICATION.remind();
         String mechanic = signInAs(Role.MECHANIC, null);
-        assertEquals(1, countNotifications(mechanic, "KIR of " + plate));
-        assertEquals(0, countNotifications(mechanic, "STNK of " + plate));
-        assertEquals(0, countNotifications(signInAs(Role.HR, null), "KIR of " + plate));
+        assertEquals(1, countNotifications(mechanic, "KIR bus " + plate));
+        assertEquals(0, countNotifications(mechanic, "STNK bus " + plate));
+        assertEquals(0, countNotifications(signInAs(Role.HR, null), "KIR bus " + plate));
 
         String path = "/v1/bus_documents?expires_until=" + TODAY.plusDays(30);
         assertTrue(get(owner, path).raw().contains(plate));

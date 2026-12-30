@@ -49,6 +49,16 @@ class HelperTest {
     }
 
     @Test
+    @DisplayName("customers read money and dates in Indonesian")
+    void indonesianText() {
+        assertEquals("Rp1.250.000", IndonesianText.rupiah(1_250_000));
+        assertEquals("Rp0", IndonesianText.rupiah(0));
+        assertEquals("4 Juni 2027", IndonesianText.date(LocalDate.of(2027, 6, 4)));
+        assertEquals("Jumat, 4 Juni 2027 pukul 08.05", IndonesianText.dateTime(
+                Instant.parse("2027-06-04T01:05:00Z"), ZoneId.of("Asia/Jakarta")));
+    }
+
+    @Test
     @DisplayName("JSON has snake_case names, RFC 3339 times and enum values in lowercase")
     void json() {
         record Sample(UUID busId, Instant createdAt, LocalDate workDate, WorkOrder.Status status) {

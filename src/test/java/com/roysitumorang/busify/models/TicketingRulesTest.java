@@ -90,7 +90,7 @@ class TicketingRulesTest {
         Event failed = new Event(new UUID(0, 1), "trip.arrived", new UUID(0, 2), 0, null, DEPARTURE).failed("why");
         assertEquals(1, failed.attempts());
         assertEquals("why", failed.lastError());
-        assertEquals(List.of("ticketing", "assets"), EventName.topics());
+        assertEquals(List.of("ticketing", "assets", "messages"), EventName.topics());
     }
 
     @Test
