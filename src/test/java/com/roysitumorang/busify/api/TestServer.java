@@ -30,7 +30,7 @@ final class TestServer {
     private TestServer() {
     }
 
-    private static String databaseUrl() {
+    static String databaseUrl() {
         String url = Objects.requireNonNullElse(
                 System.getenv("TEST_DB_URL"), "postgresql://busify:busify@localhost:5432/busify_test");
         if (!url.contains("test")) {
